@@ -16,7 +16,7 @@
 ## 安装
 
 ```bash
-# 复用 pkglib 包管理（默认走 Gitee，失败回退 GitHub）
+# 复用 pkglib 包管理（Gitee/GitHub 并发测速，选最快源）
 kaulac arcade install snake
 
 # 或直接安装本仓库
