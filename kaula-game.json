@@ -1,0 +1,13 @@
+{
+  "kind": "kaula-game",
+  "schema": 1,
+  "name": "snake",
+  "title": "贪吃蛇",
+  "version": "1.0.0",
+  "entry": "snake.kl",
+  "engine": "kaula",
+  "author": "kaula-universe",
+  "description": "经典贪吃蛇：吃果实变长，撞墙/撞自己结束",
+  "controls": "WASD/hjkl 移动，Q 退出",
+  "min_compiler": "1.1.0"
+}

@@ -1,0 +1,9 @@
+# kaulac 编译产物与缓存
+cache/
+*.o
+*.obj
+snake
+game2048
+breakout
+*.exe
+*.pdb

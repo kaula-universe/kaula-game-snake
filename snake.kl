@@ -1,0 +1,239 @@
+# 贪吃蛇 —— 纯 Kaula 终端 TUI
+#
+# 由 kaulac arcade 启动：KAULA_ARCADE_STOP 出现即存档退出；
+# 进度写入 KAULA_ARCADE_SAVE（最高分），统计写入 KAULA_ARCADE_STATS。
+import std.io
+import std.time
+import std.random
+import std.system
+import std.fs
+import std.string
+
+const W = 24
+const H = 16
+const MAXLEN = W * H
+
+fn load_best(path: String) i64 {
+    bool exists = std.fs.fs_exists(path)
+    if (!exists) {
+        return 0
+    }
+    u64 size = std.fs.fs_file_size(path)
+    if (size == 0) {
+        return 0
+    }
+    char* data = std.fs.fs_read_file(path, &size)
+    if (data == null) {
+        return 0
+    }
+    String text = std.string.create(data)
+    if (as<i64>(std.string.length(text)) == 0) {
+        return 0
+    }
+    return std.string.to_int(text)
+}
+
+fn save_best(path: String, best: i64) bool {
+    String text = std.string.create_from_int(best)
+    bool ok = std.fs.fs_write_file(path, text, std.string.length(text))
+    return ok
+}
+
+fn write_stats(path: String, score: i64, best: i64, status: String) bool {
+    String a = std.string.concat(std.string.create("score="), std.string.create_from_int(score))
+    String b = std.string.concat(std.string.create("\nbest="), std.string.create_from_int(best))
+    String c = std.string.concat(std.string.create("\nstatus="), status)
+    String text = std.string.concat(std.string.concat(a, b), std.string.concat(c, std.string.create("\n")))
+    bool ok = std.fs.fs_write_file(path, text, std.string.length(text))
+    return ok
+}
+
+fn on_body(bx: [400]i32, by: [400]i32, n: i64, x: i32, y: i32) bool {
+    for i in range(n) {
+        if (bx[i] == x && by[i] == y) {
+            return true
+        }
+    }
+    return false
+}
+
+fn main() {
+    String stop = std.string.create(std.system.system_get_env("KAULA_ARCADE_STOP"))
+    String save = std.string.create(std.system.system_get_env("KAULA_ARCADE_SAVE"))
+    String stats = std.string.create(std.system.system_get_env("KAULA_ARCADE_STATS"))
+
+    std.random.random_seed_from_time()
+
+    i64 best = load_best(save)
+    i64 score = 0
+    String status = std.string.create("ok")
+
+    i32 bx[400] = [0]
+    i32 by[400] = [0]
+    i64 n = 3
+    bx[0] = 8
+    by[0] = 8
+    bx[1] = 7
+    by[1] = 8
+    bx[2] = 6
+    by[2] = 8
+    i32 dir = 1
+    i32 fx = 15
+    i32 fy = 8
+    bool alive = true
+
+    std.io.print("\x1b[?1049h\x1b[?25l\x1b[2J")
+    i64 tick = 140
+    i64 nextTick = std.time.time_now_ms()
+
+    while (true) {
+        bool stopNow = std.fs.fs_exists(stop)
+        if (stopNow) {
+            break
+        }
+        i32 k = std.io.read_key()
+        if (k == 113) {
+            status = std.string.create("quit")
+            break
+        }
+        if (alive) {
+            if ((k == 119 || k == 107) && dir != 2) {
+                dir = 0
+            } else if ((k == 100 || k == 108) && dir != 3) {
+                dir = 1
+            } else if ((k == 115 || k == 106) && dir != 0) {
+                dir = 2
+            } else if ((k == 97 || k == 104) && dir != 1) {
+                dir = 3
+            }
+
+            i64 now = std.time.time_now_ms()
+            if (now >= nextTick) {
+                nextTick = now + tick
+                i32 nx = bx[0]
+                i32 ny = by[0]
+                if (dir == 0) {
+                    ny = ny - 1
+                } else if (dir == 1) {
+                    nx = nx + 1
+                } else if (dir == 2) {
+                    ny = ny + 1
+                } else {
+                    nx = nx - 1
+                }
+                if (nx < 0 || nx >= W || ny < 0 || ny >= H) {
+                    alive = false
+                    status = std.string.create("gameover")
+                } else if (on_body(bx, by, n - 1, nx, ny)) {
+                    alive = false
+                    status = std.string.create("gameover")
+                } else {
+                    bool eat = (nx == fx && ny == fy)
+                    if (eat) {
+                        if (n < MAXLEN) {
+                            n = n + 1
+                        }
+                        score = score + 10
+                        if (score > best) {
+                            best = score
+                        }
+                        i64 guard = 0
+                        while (guard < 2000) {
+                            guard = guard + 1
+                            fx = as<i32>(std.random.random_range_i64(0, W))
+                            fy = as<i32>(std.random.random_range_i64(0, H))
+                            if (!on_body(bx, by, n, fx, fy)) {
+                                break
+                            }
+                        }
+                        tick = 140 - score / 10 * 4
+                        if (tick < 60) {
+                            tick = 60
+                        }
+                    }
+                    i64 bi = n - 1
+                    while (bi > 0) {
+                        bx[bi] = bx[bi - 1]
+                        by[bi] = by[bi - 1]
+                        bi = bi - 1
+                    }
+                    bx[0] = nx
+                    by[0] = ny
+                }
+            }
+        } else {
+            if (k == 114) {
+                n = 3
+                bx[0] = 8
+                by[0] = 8
+                bx[1] = 7
+                by[1] = 8
+                bx[2] = 6
+                by[2] = 8
+                dir = 1
+                score = 0
+                tick = 140
+                fx = 15
+                fy = 8
+                alive = true
+                status = std.string.create("ok")
+            }
+        }
+
+        String hud = std.string.concat(std.string.create("\x1b[H  SNAKE   score="), std.string.create_from_int(score))
+        hud = std.string.concat(hud, std.string.create("  best="))
+        hud = std.string.concat(hud, std.string.create_from_int(best))
+        hud = std.string.concat(hud, std.string.create("   WASD/hjkl  move  Q quit"))
+        std.io.println(hud)
+
+        String border = std.string.create("  +")
+        for i in range(W) {
+            border = std.string.concat_char(border, '-')
+        }
+        border = std.string.concat_char(border, '+')
+        std.io.println(border)
+
+        for y in range(H) {
+            String row = std.string.create("  |")
+            for x in range(W) {
+                char cell = ' '
+                if (x == fx && y == fy) {
+                    cell = '*'
+                }
+                for i in range(n) {
+                    if (bx[i] == x && by[i] == y) {
+                        if (i == 0) {
+                            cell = '@'
+                        } else {
+                            cell = 'o'
+                        }
+                    }
+                }
+                row = std.string.concat_char(row, cell)
+            }
+            row = std.string.concat_char(row, '|')
+            std.io.println(row)
+        }
+        String bottom = std.string.create("  +")
+        i64 bi2 = 0
+        while (bi2 < W) {
+            bottom = std.string.concat_char(bottom, '-')
+            bi2 = bi2 + 1
+        }
+        bottom = std.string.concat_char(bottom, '+')
+        std.io.println(bottom)
+        if (!alive) {
+            std.io.println("        GAME OVER - press R to restart, Q to quit")
+        } else {
+            std.io.println("")
+        }
+        std.time.time_sleep(16)
+    }
+
+    bool s1 = save_best(save, best)
+    bool s2 = write_stats(stats, score, best, status)
+    std.io.print("\x1b[?1049l\x1b[?25h")
+    if (!s1 || !s2) {
+        std.io.println("[snake] 存档写入失败")
+    }
+}
